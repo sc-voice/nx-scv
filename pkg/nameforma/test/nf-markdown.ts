@@ -27,13 +27,13 @@ describe('nf markdown', () => {
     tempDirObj.cleanup();
   });
 
-  it('markdownStem prefixes 6 zuid characters and collapses punctuation', () => {
+  it('markdownSlug prefixes 6 zuid characters and collapses punctuation', () => {
     const nfp = new NfProgram(new Command() as any);
-    const stem = nfp.markdownStem(
+    const slug = nfp.markdownSlug(
       '  IaPapo  Wakeword, Training! ',
       '0Q71Oh1234567890ABCDEF',
     );
-    expect(stem).toBe('0Q71Oh-IaPapo-Wakeword-Training');
+    expect(slug).toBe('0Q71Oh-IaPapo-Wakeword-Training');
   });
 
   it('uses the sample title and default header values when no words are given', async () => {
@@ -41,7 +41,7 @@ describe('nf markdown', () => {
     expect(md).toMatch(/^---\n/);
     expect(md).toMatch(/^type: "nameforma\.md"$/m);
     expect(md).toMatch(
-      /^title: "[A-Za-z0-9]{6}-Sample-Markdown-Document"$/m,
+      /^slug: "[A-Za-z0-9]{6}-Sample-Markdown-Document"$/m,
     );
     expect(md).toMatch(/^status: "draft"$/m);
     expect(md).toMatch(/^tags: "\(none\)"$/m);
@@ -64,7 +64,7 @@ describe('nf markdown', () => {
     expect(md).toMatch(/^type: "Reference"$/m);
     expect(md).toMatch(/^status: "active"$/m);
     expect(md).toMatch(
-      /^title: "[A-Za-z0-9]{6}-IaPapo-Wakeword-Training"$/m,
+      /^slug: "[A-Za-z0-9]{6}-IaPapo-Wakeword-Training"$/m,
     );
   });
 
@@ -78,7 +78,7 @@ describe('nf markdown', () => {
     );
 
     const content = fs.readFileSync(written, 'utf-8');
-    const stdoutTitle = content.match(/^title: "(.+)"$/m)?.[1];
+    const stdoutTitle = content.match(/^slug: "(.+)"$/m)?.[1];
     expect(path.basename(written, '.md')).toBe(stdoutTitle);
 
     // A different title gives a different file name, so both files exist

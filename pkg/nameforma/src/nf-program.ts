@@ -25,7 +25,7 @@ const theme = NameFormaTheme.shared;
 
 /** Default agent_instructions header value for `nf markdown` */
 export const DEFAULT_AGENT_INSTRUCTIONS =
-  'Maintain synchronous awareness without a persistent urge to solve or fix anything until a consensus call to action emerges.';
+  'Follow high-stakes readback/hearback communication protocol with human confirmation before taking any action that changes stored data';
 
 /** Default title for `nf markdown` */
 export const DEFAULT_MARKDOWN_TITLE = 'Sample Markdown Document';
@@ -79,16 +79,22 @@ export function localDateString(d: Date = new Date()): string {
 
 /** Header and body fields of an `nf markdown` article */
 export interface IMarkdownFields {
-  type: string;
-  title: string;
+  agentInstructions: string;
+  author: string;
   description: string;
+  references: string;
+  /**
+   * Identifying slug: ZUID prefix, then the title as a slug (a URL-safe form
+   * with hyphens between words), see markdownSlug
+   */
+  slug: string;
   status: string;
   tags: string;
-  author: string;
-  agentInstructions: string;
-  references: string;
-  zuid: string;
+  /** Human-readable article title, shown as the heading */
+  title: string;
+  type: string;
   updated: string;
+  zuid: string;
 }
 
 export interface IOutputConfiguration {
@@ -558,13 +564,13 @@ Examples:
   } // registerSystemCommand
 
   /**
-   * Identifying title of an article: first 6 zuid characters, then the
+   * Identifying slug of an article: first 6 zuid characters, then the
    * title words joined with hyphens. Hyphens are outside the ZUID alphabet,
-   * so the stem never reads as a longer ZUID, and they are URL safe.
-   * It is the YAML title and the file name without the .md suffix.
+   * so the slug never reads as a longer ZUID, and they are URL safe.
+   * It is the YAML name and the file name without the .md suffix.
    * @returns e.g. "0Q71Oh-Sample-Markdown-Document"
    */
-  markdownStem(title: string, zuid: string): string {
+  markdownSlug(title: string, zuid: string): string {
     const slug = title
       .trim()
       .replace(/[^A-Za-z0-9]+/g, '-')
@@ -580,24 +586,23 @@ Examples:
    * @returns Markdown text without a trailing newline
    */
   markdownArticle(f: IMarkdownFields): string {
-    const stem = this.markdownStem(f.title, f.zuid);
     return [
       '---',
-      `type: ${JSON.stringify(f.type)}`,
+      `agent_instructions: ${JSON.stringify(f.agentInstructions)}`,
+      `author: ${JSON.stringify(f.author)}`,
       'collection: world',
-      `zuid: ${f.zuid}`,
-      `title: ${JSON.stringify(stem)}`,
       `description: ${JSON.stringify(f.description)}`,
+      `slug: ${JSON.stringify(f.slug)}`,
       `status: ${JSON.stringify(f.status)}`,
       `tags: ${JSON.stringify(f.tags)}`,
-      `author: ${JSON.stringify(f.author)}`,
+      `type: ${JSON.stringify(f.type)}`,
       `updated: ${f.updated}`,
-      `agent_instructions: ${JSON.stringify(f.agentInstructions)}`,
+      `zuid: ${f.zuid}`,
       '---',
       '',
       `# ${f.title}`,
       '',
-      '## Overview',
+      '(Replace with:overview text)',
       '',
       '## References',
       '',
@@ -608,9 +613,11 @@ Examples:
   /** Action handler for @see registerMarkdownCommand */
   nfMarkdown(title: string, options: any): void {
     const zuid = ZUID.create().toString();
+    const slug = this.markdownSlug(title, zuid);
     const markdown = this.markdownArticle({
       type: options.type,
       title,
+      slug,
       description: options.description,
       status: options.status,
       tags: options.tags,
@@ -624,8 +631,7 @@ Examples:
       this.writeOut(markdown);
       return;
     }
-    const stem = this.markdownStem(title, zuid);
-    const filePath = join(options.out, `${stem}.md`);
+    const filePath = join(options.out, `${slug}.md`);
     writeFileSync(filePath, markdown + '\n', { flag: 'wx' });
     this.writeOut(filePath);
   }
