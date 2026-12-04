@@ -142,6 +142,17 @@ describe('ZUID ordering', () => {
   });
 });
 
+describe('ZUID default constructor', () => {
+  it('new ZUID() burst is strictly increasing', () => {
+    let prev = new ZUID();
+    for (let i = 0; i < 100; i++) {
+      const next = new ZUID();
+      expect(next.compare(prev)).toBeGreaterThan(0);
+      prev = next;
+    }
+  });
+});
+
 describe('ZUID rejects malformed text', () => {
   it('rejects the wrong length', () => {
     const s = ZUID.create().toString();
@@ -183,6 +194,13 @@ describe('ZUID.forSignature()', () => {
 });
 
 describe('ZUID.after() sorts strictly later and keeps the signature', () => {
+  it('a future after() is not overtaken by new ZUID()', () => {
+    const base = new ZUID();
+    const future = base.after(Date.now() + 60_000);
+    const next = new ZUID();
+    expect(next.compare(future)).toBeGreaterThan(0);
+  });
+
   it('later system time: new time, sequence 0', () => {
     const z = ZUID.create(TEST_MILLIS, 7, DENSE_SIGNATURE);
     const next = z.after(TEST_MILLIS + 1000);

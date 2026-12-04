@@ -1,12 +1,16 @@
 {
+  "forma": "World",
   "id": "0Pr-SSWU009b1NvN2GE4dW",
   "name": "@sc-voice/nx-scv",
   "summary": "/Users/visakha/dev/nx-nameforma/.nameforma",
+  "updateId": "0Pr-SSWU009b1NvN2GE4dW",
   "focusManager": {
     "rgaFocusStack": {
+      "forma": "RGA64Stack",
       "id": "0Pw8ivlR00Ujq3YZRbEw7W",
       "name": "Focus Stack",
       "summary": "",
+      "updateId": "0Pw8ivlR00Ujq3YZRbEw7W",
       "nodes": [
         "0PwNKC4i01cKIZG76UNKNW.0PsMdk-a00VOwDbIaMmFdW.^.@"
       ]
@@ -15,6 +19,6 @@
   "numeronym": {},
   "watermark": {
     "Karl Lew": "0PvaV0bO00EH0uUE6jwMdW",
-    "20n1YZVkrlNW": "0PwXvnRe00IEm1WII59OtW"
+    "20n1YZVkrlNW": "0Q7VNNTO00_U4Fh2dtLmNW"
   }
 }

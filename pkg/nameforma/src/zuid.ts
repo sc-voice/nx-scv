@@ -20,6 +20,84 @@ const ALPHABET =
 const MAX_HI = (1n << 64n) - 1n;
 const SIGNATURE_MASK = (1n << 62n) - 1n;
 
+/** Last millisecond and sequence issued by the shared generator. */
+let lastMillis = -1;
+let lastSequence = 0;
+
+/**
+ * Next (millis, sequence) for the shared generator (RFC 9562 section 6.2,
+ * counter method). Values never decrease, even if the clock goes backward.
+ *
+ * @param nowMs current time in ms
+ * @returns the next time and 12-bit sequence to issue
+ */
+function nextMillisAndSequence(nowMs: number): {
+  millis: number;
+  sequence: number;
+} {
+  if (nowMs > lastMillis) {
+    lastMillis = nowMs;
+    lastSequence = 0;
+  } else if (lastSequence < SEQUENCE_LIMIT) {
+    lastSequence += 1;
+  } else {
+    lastMillis += 1;
+    lastSequence = 0;
+  }
+  return { millis: lastMillis, sequence: lastSequence };
+}
+
+/**
+ * Advance the shared generator past a pinned (millis, sequence) so later
+ * generated IDs sort after it. Never moves the generator backward.
+ *
+ * @param millis time of an ID created outside the generator
+ * @param sequence 12-bit sequence of that ID
+ */
+function observeIssued(millis: number, sequence: number): void {
+  if (
+    millis > lastMillis ||
+    (millis === lastMillis && sequence > lastSequence)
+  ) {
+    lastMillis = millis;
+    lastSequence = sequence;
+  }
+}
+
+/**
+ * Build a 16-byte UUIDv7 buffer from its fields.
+ *
+ * @param millis Unix time in ms (48 bits)
+ * @param sequence 12-bit sequence
+ * @param signature 62-bit signature (variant bits are added)
+ * @returns 16-byte UUIDv7 buffer
+ */
+function buildBuffer(
+  millis: number,
+  sequence: number,
+  signature: bigint,
+): Buffer {
+  const buf = Buffer.alloc(16);
+  buf.writeUIntBE(millis, 0, 6);
+  buf[6] = 0x70 | ((sequence >> 8) & 0x0f);
+  buf[7] = sequence & 0xff;
+  buf.writeBigUInt64BE((signature & SIGNATURE_MASK) | (2n << 62n), 8);
+  return buf;
+}
+
+/**
+ * Buffer for the next generated ZUID, from the shared generator.
+ *
+ * @param signature 62-bit signature (random if omitted)
+ * @returns 16-byte UUIDv7 buffer
+ */
+function generatedBuffer(signature?: bigint): Buffer {
+  const { millis, sequence } = nextMillisAndSequence(Date.now());
+  const sig =
+    signature ?? randomBytes(8).readBigUInt64BE() & SIGNATURE_MASK;
+  return buildBuffer(millis, sequence, sig);
+}
+
 /**
  * ZUID: a UUIDv7 with a base-63 text form.
  *
@@ -42,10 +120,17 @@ export class ZUID {
   readonly #buf: Buffer;
 
   /**
-   * @param buf 16-byte UUIDv7 buffer (copied)
+   * With no argument, generates the next ID from the shared monotonic
+   * generator, so successive `new ZUID()` calls are strictly increasing.
+   *
+   * @param buf optional 16-byte UUIDv7 buffer (copied); omit to generate
    * @throws Error if the buffer is not a valid UUIDv7
    */
-  constructor(buf: Buffer) {
+  constructor(buf?: Buffer) {
+    if (buf === undefined) {
+      this.#buf = generatedBuffer();
+      return;
+    }
     if (!Buffer.isBuffer(buf) || buf.length !== 16) {
       throw new Error('ZUID requires a 16-byte buffer');
     }
@@ -56,25 +141,30 @@ export class ZUID {
   }
 
   /**
-   * Create a ZUID for the given time.
+   * Create a ZUID with explicit control over its fields. Use `new ZUID()` for a
+   * new ID; `create` is for special cases only, such as pinning a time,
+   * sequence, or signature (e.g. tests and fixtures).
    *
-   * @param millis Unix time in milliseconds (48 bits)
+   * With no `millis` or `sequence`, this is the same as `new ZUID()`: the ID
+   * comes from the shared monotonic generator. Otherwise the given fields are
+   * used exactly, which is not monotonic.
+   *
+   * @param millis Unix time in milliseconds (48 bits); omit to generate
    * @param sequence 12-bit sequence (random if omitted)
    * @param signature 62-bit signature (random if omitted)
    */
   static create(
-    millis: number = Date.now(),
+    millis?: number,
     sequence?: number,
     signature?: bigint,
   ): ZUID {
-    const buf = randomBytes(16);
-    const seq = sequence ?? buf.readUInt16BE(6) & 0xfff;
-    buf.writeUIntBE(millis, 0, 6);
-    buf[6] = 0x70 | ((seq >> 8) & 0x0f);
-    buf[7] = seq & 0xff;
-    const sig = signature ?? buf.readBigUInt64BE(8) & SIGNATURE_MASK;
-    buf.writeBigUInt64BE((sig & SIGNATURE_MASK) | (2n << 62n), 8);
-    return new ZUID(buf);
+    if (millis === undefined && sequence === undefined) {
+      return new ZUID(generatedBuffer(signature));
+    }
+    const rnd = randomBytes(16);
+    const seq = sequence ?? rnd.readUInt16BE(6) & 0xfff;
+    const sig = signature ?? rnd.readBigUInt64BE(8) & SIGNATURE_MASK;
+    return new ZUID(buildBuffer(millis ?? Date.now(), seq, sig));
   }
 
   /**
@@ -211,16 +301,30 @@ export class ZUID {
    * - Same millisecond: sequence + 1.
    * - Sequence full (4095): time + 1 ms, sequence 0.
    *
+   * Use with care. This is not general-purpose ID creation; prefer `new ZUID()`.
+   * - It pins an ID to a chosen time outside the shared generator. The result
+   *   is recorded in the generator, so later `new ZUID()` calls sort after it,
+   *   but a future `msSys` moves the generator ahead of wall-clock time until
+   *   real time catches up.
+   * - A past `msSys` is not clamped to the generator's last issued value. The
+   *   result can sort before IDs already issued by `new ZUID()`.
+   * - Two calls on the same ID with the same `msSys` return equal (time, sequence)
+   *   pairs with the same signature. Callers must not assume uniqueness from
+   *   `after()` alone.
+   *
    * @param msSys system time in ms (default: now)
    */
   after(msSys: number = Date.now()): ZUID {
     const ts = this.timestamp;
+    let next: ZUID;
     if (msSys > ts) {
-      return ZUID.create(msSys, 0, this.signature);
+      next = ZUID.create(msSys, 0, this.signature);
+    } else if (this.sequence < SEQUENCE_LIMIT) {
+      next = ZUID.create(ts, this.sequence + 1, this.signature);
+    } else {
+      next = ZUID.create(ts + 1, 0, this.signature);
     }
-    if (this.sequence < SEQUENCE_LIMIT) {
-      return ZUID.create(ts, this.sequence + 1, this.signature);
-    }
-    return ZUID.create(ts + 1, 0, this.signature);
+    observeIssued(next.timestamp, next.sequence);
+    return next;
   }
 }
