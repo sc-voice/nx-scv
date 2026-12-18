@@ -20,9 +20,9 @@ zuid: {{zuid}}
 
 Sections are numbered.
 
-### Subsection
+### 2.1 Subsection
 
-Subsections are not numbered
+Subsections are also numbered
 
 ## 3. Section Three
 
