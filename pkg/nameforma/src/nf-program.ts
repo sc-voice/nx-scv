@@ -71,6 +71,29 @@ export function markdownAuthor(startDir: string = process.cwd()): string {
   }
 }
 
+/**
+ * Fill the article template src/markdown-sample.md for `nf markdown`.
+ * Each `{{name}}` token is replaced by `values[name]`; tokens without a
+ * value are left as written. A function replacer inserts values literally,
+ * so `$` in a value is not special. The path resolves from dist/ or src/
+ * alike; src/ ships in the package.
+ * @param values token values, already quoted where the template needs it
+ * @returns article Markdown without a trailing newline
+ */
+export function fillMarkdownSample(
+  values: Record<string, string>,
+): string {
+  const samplePath = join(
+    dirname(fileURLToPath(import.meta.url)),
+    '../src/markdown-sample.md',
+  );
+  return readFileSync(samplePath, 'utf-8')
+    .replace(/\{\{(\w+)\}\}/g, (token, name: string) =>
+      name in values ? values[name] : token,
+    )
+    .trimEnd();
+}
+
 /** @returns local date as YYYY-MM-DD */
 export function localDateString(d: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -586,28 +609,19 @@ Examples:
    * @returns Markdown text without a trailing newline
    */
   markdownArticle(f: IMarkdownFields): string {
-    return [
-      '---',
-      `agent_instructions: ${JSON.stringify(f.agentInstructions)}`,
-      `author: ${JSON.stringify(f.author)}`,
-      'collection: world',
-      `description: ${JSON.stringify(f.description)}`,
-      `slug: ${JSON.stringify(f.slug)}`,
-      `status: ${JSON.stringify(f.status)}`,
-      `tags: ${JSON.stringify(f.tags)}`,
-      `type: ${JSON.stringify(f.type)}`,
-      `updated: ${f.updated}`,
-      `zuid: ${f.zuid}`,
-      '---',
-      '',
-      `# ${f.title}`,
-      '',
-      '(Replace with:overview text)',
-      '',
-      '## References',
-      '',
-      f.references,
-    ].join('\n');
+    return fillMarkdownSample({
+      agent_instructions: JSON.stringify(f.agentInstructions),
+      author: JSON.stringify(f.author),
+      description: JSON.stringify(f.description),
+      slug: JSON.stringify(f.slug),
+      status: JSON.stringify(f.status),
+      tags: JSON.stringify(f.tags),
+      type: JSON.stringify(f.type),
+      updated: f.updated,
+      zuid: f.zuid,
+      title: f.title,
+      references: f.references,
+    });
   }
 
   /** Action handler for @see registerMarkdownCommand */

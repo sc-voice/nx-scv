@@ -44,10 +44,9 @@ describe('nf markdown', () => {
       /^slug: "[A-Za-z0-9]{6}-Sample-Markdown-Document"$/m,
     );
     expect(md).toMatch(/^status: "draft"$/m);
-    expect(md).toMatch(/^tags: "\(none\)"$/m);
-    expect(md).toMatch(/^description: "\(none\)"$/m);
+    expect(md).toMatch(/^summary: "\(none\)"$/m);
     expect(md).toContain('# Sample Markdown Document\n');
-    expect(md).toContain('## References\n\n(none)');
+    expect(md).toMatch(/^\(none\)$/m);
   });
 
   it('joins unquoted title words into the heading and applies overrides', async () => {
