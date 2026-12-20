@@ -12,49 +12,62 @@ zuid: {{zuid}}
 
 # {{title}}
 
-## 1. Overview
+## A: Overview
 
-(Replace with:overview text)
+(Replace with: overview text)
 
-## 2. Section Two
+## B: Section Two
 
-Sections are numbered.
+Sections are lettered by identity, not by position: A = Overview, B = Section Two, C = Section Three, …, G = Implementation, Z = End Matter. Letters are stable — inserting a section does not renumber the rest.
 
-### 2.1 Subsection
+### BA: Subsection
 
-Subsections are also numbered
+Subsections are lettered by parent section + subsection letter: AA/AB for the A section's subsections, BA for B's first subsection, GA for G's first subsection, …
 
-## 3. Section Three
+## C: Section Three
 
-Lists are numbered by section and item number:
+Lists are numbered by subsection letter + digit — no list numbers.
 
-First list 3A:
+First list CA:
 
-- 3A1: First item in first list
-- 3A2: Second item in first list
+- CA1: First item in first list
+- CA2: Second item in first list
 
-Second list 3B:
+Second list CB:
 
-- 3B1: First item in scond list
-- 3B2: Second item in second list
+- CB1: First item in second list
+- CB2: Second item in second list
 
-Twenty Seventh List 3ZA:
+## Z: End Matter
 
-(etc.)
+End Matter holds References and Design Review.
 
-## 4. References
+### ZA: References
 
-References are also nmbered
+References are also lettered:
 
 {{references}}
 
-## 5. REVIEWER_NAME Review
+### ZB: Design Review
 
-This is an example of a review section that is added and maintained by individual reviewers.
-Reviews are conducted by section:
+This is an example of a review section that is added and maintained by individual reviewers — one subsection per reviewer.
 
-- **5A1: 1. Overview** ✅
-- **5A2: 2. Section Two** ✅
-- **5A3: 3. Section Three** ❌: §3B1 correct spelling  of "scond"
-- **5A4: 4. References** ❌: Correct spelling of "nmbered"
+#### ZBA: REVIEWER_NAME Review
 
+Reviews are conducted by section
+Current review status per section (✅ approved, ❌ needs change, ⚠️ question)
+
+- **ZBA1: A: Overview** ✅
+- **ZBA2: B: Section Two** ✅
+- **ZBA3: C: Section Three** ❌: §CB1 correct spelling of "second"
+- **ZBA4: ZA: References** ❌: Correct spelling of "numbered"
+
+#### ZBB: OTHER_REVIEWER Review
+
+Reviews are conducted by section
+Current review status per section (✅ approved, ❌ needs change, ⚠️ question)
+
+- **ZBB1: A: Overview** ✅
+- **ZBB2: B: Section Two** ✅
+- **ZBB3: C: Section Three** ✅
+- **ZBB4: ZA: References** ✅
