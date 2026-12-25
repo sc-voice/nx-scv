@@ -78,15 +78,20 @@ export function markdownAuthor(startDir: string = process.cwd()): string {
  * so `$` in a value is not special. The path resolves from dist/ or src/
  * alike; src/ ships in the package.
  * @param values token values, already quoted where the template needs it
+ * @param templatePath optional template file (relative to cwd or absolute)
+ *   used instead of the built-in sample
  * @returns article Markdown without a trailing newline
  */
 export function fillMarkdownSample(
   values: Record<string, string>,
+  templatePath?: string,
 ): string {
-  const samplePath = join(
-    dirname(fileURLToPath(import.meta.url)),
-    '../src/markdown-sample.md',
-  );
+  const samplePath =
+    templatePath ??
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../src/markdown-sample.md',
+    );
   return readFileSync(samplePath, 'utf-8')
     .replace(/\{\{(\w+)\}\}/g, (token, name: string) =>
       name in values ? values[name] : token,
@@ -146,6 +151,15 @@ export interface ICommand {
 
   /** Set the program version (auto-registers -V/--version flag). */
   version(str: string): ICommand;
+
+  /**
+   * Configure help output; sortOptions lists options alphabetically.
+   * Subcommands created afterwards inherit the setting.
+   */
+  configureHelp(config: {
+    sortOptions?: boolean;
+    sortSubcommands?: boolean;
+  }): ICommand;
 
   /**
    * Add a subcommand with given name.
@@ -293,6 +307,7 @@ export class NfProgram {
 
     this.rootCmd
       .name('nf')
+      .configureHelp({ sortOptions: true })
       .option('--tui', 'Output in Terminal User Interface format')
       .option('-j, --out-json', 'Output as JSON')
       .version(version)
@@ -606,41 +621,48 @@ Examples:
    * human-readable title, and an Overview section.
    * JSON.stringify yields valid YAML double-quoted scalars for the values.
    * @param f header and body fields; title is shown in the body
+   * @param templatePath optional template file; default is the built-in sample
    * @returns Markdown text without a trailing newline
    */
-  markdownArticle(f: IMarkdownFields): string {
-    return fillMarkdownSample({
-      agent_instructions: JSON.stringify(f.agentInstructions),
-      author: JSON.stringify(f.author),
-      description: JSON.stringify(f.description),
-      slug: JSON.stringify(f.slug),
-      status: JSON.stringify(f.status),
-      tags: JSON.stringify(f.tags),
-      type: JSON.stringify(f.type),
-      updated: f.updated,
-      zuid: f.zuid,
-      title: f.title,
-      references: f.references,
-    });
+  markdownArticle(f: IMarkdownFields, templatePath?: string): string {
+    return fillMarkdownSample(
+      {
+        agent_instructions: JSON.stringify(f.agentInstructions),
+        author: JSON.stringify(f.author),
+        description: JSON.stringify(f.description),
+        slug: JSON.stringify(f.slug),
+        status: JSON.stringify(f.status),
+        tags: JSON.stringify(f.tags),
+        type: JSON.stringify(f.type),
+        updated: f.updated,
+        zuid: f.zuid,
+        title: f.title,
+        references: f.references,
+      },
+      templatePath,
+    );
   }
 
   /** Action handler for @see registerMarkdownCommand */
   nfMarkdown(title: string, options: any): void {
     const zuid = ZUID.create().toString();
     const slug = this.markdownSlug(title, zuid);
-    const markdown = this.markdownArticle({
-      type: options.type,
-      title,
-      slug,
-      description: options.description,
-      status: options.status,
-      tags: options.tags,
-      author: options.author ?? markdownAuthor(),
-      agentInstructions: options.agent_instructions,
-      references: options.references,
-      zuid,
-      updated: localDateString(),
-    });
+    const markdown = this.markdownArticle(
+      {
+        type: options.type,
+        title,
+        slug,
+        description: options.description,
+        status: options.status,
+        tags: options.tags,
+        author: options.author ?? markdownAuthor(),
+        agentInstructions: options.agent_instructions,
+        references: options.references,
+        zuid,
+        updated: localDateString(),
+      },
+      options.template,
+    );
     if (!options.out) {
       this.writeOut(markdown);
       return;
@@ -688,6 +710,10 @@ Examples:
       .option(
         '--out <dir>',
         'Write the article to a new file in DIR instead of stdout',
+      )
+      .option(
+        '--template <file>',
+        'Markdown template file with {{name}} tokens (default: built-in sample)',
       )
       .action((titleWords: string[] | undefined, options: any) =>
         nfp.nfMarkdown(

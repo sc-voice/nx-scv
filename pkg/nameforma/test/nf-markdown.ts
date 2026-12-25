@@ -67,6 +67,24 @@ describe('nf markdown', () => {
     );
   });
 
+  it('--template fills tokens in a custom template file instead of the sample', async () => {
+    const tplPath = path.join(tempDirObj.tempDir, 'custom.md');
+    fs.writeFileSync(
+      tplPath,
+      '---\ntitle: {{title}}\nslug: {{slug}}\n---\n\nBody {{title}} {{unknown}}\n',
+    );
+    const md = await runMarkdown(
+      'IaPapo',
+      'Wakeword',
+      '--template',
+      tplPath,
+    );
+    expect(md).toMatch(/^title: "?IaPapo Wakeword"?$/m);
+    expect(md).toMatch(/^slug: "[A-Za-z0-9]{6}-IaPapo-Wakeword"$/m);
+    expect(md).toContain('Body IaPapo Wakeword {{unknown}}');
+    expect(md).not.toContain('## A: Overview');
+  });
+
   it('--out writes <stem>.md into the directory with the same content as stdout', async () => {
     const dir = tempDirObj.tempDir;
     const out = await runMarkdown('IaPapo', 'Wakeword', '--out', dir);
