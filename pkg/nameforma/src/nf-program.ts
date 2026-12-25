@@ -15,6 +15,7 @@ import path from 'path';
 import { dirname, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'fs';
+import { execFileSync } from 'child_process';
 import { DBG, findWorld } from './defines.js';
 import { ZUID } from './zuid.js';
 
@@ -49,8 +50,10 @@ export const DEFAULT_MARKDOWN_TYPE = 'nameforma.md';
 export const DEFAULT_MARKDOWN_REFERENCES = NO_VALUE;
 
 /**
- * Author from the nearest package.json at or above startDir.
- * @returns the package.json author (string or `name`), or NO_VALUE
+ * Author from the nearest package.json at or above startDir. When no
+ * package.json exists, falls back to `git config user.name` run in startDir.
+ * @returns the package.json author (string or `name`), else the git user
+ *   name, else NO_VALUE
  */
 export function markdownAuthor(startDir: string = process.cwd()): string {
   let dir = startDir;
@@ -66,8 +69,25 @@ export function markdownAuthor(startDir: string = process.cwd()): string {
       }
     }
     const parent = dirname(dir);
-    if (parent === dir) return NO_VALUE;
+    if (parent === dir) return gitUserName(startDir);
     dir = parent;
+  }
+}
+
+/**
+ * @returns `git config user.name` as seen from cwd, or NO_VALUE when unset
+ *   or git is unavailable
+ */
+export function gitUserName(cwd: string): string {
+  try {
+    const name = execFileSync('git', ['config', 'user.name'], {
+      cwd,
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return name || NO_VALUE;
+  } catch {
+    return NO_VALUE;
   }
 }
 
